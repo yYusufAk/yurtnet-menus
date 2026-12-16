@@ -1,0 +1,39 @@
+name: Menüleri güncelle
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # pazartesi 06:17 (Türkiye)
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: "İl anahtarları, virgülle (boş: hepsi)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Menüleri çek
+        env:
+          CITIES: ${{ inputs.cities }}
+        run: python -u fetch_menus.py menus --cities "$CITIES"
+      - name: Değişiklik varsa gönder
+        if: always()
+        run: |
+          git add menus
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "menus: haftalık güncelleme"
+          git push
